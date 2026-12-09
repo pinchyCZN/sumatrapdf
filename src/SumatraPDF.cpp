@@ -1536,7 +1536,7 @@ static WindowInfo* LoadDocumentOld(LoadArgs& args)
         return NULL;
     }
 
-    bool openNewTab = gGlobalPrefs->useTabs && !args.forceReuse;
+    bool openNewTab = gGlobalPrefs->useTabs && !args.forceReuse && !args.forceNewWindow;
     if (openNewTab) {
         // modify the args so that we always reuse the same window
         if (!args.win) {
@@ -4236,6 +4236,19 @@ static LRESULT FrameOnCommand(WindowInfo *win, HWND hwnd, UINT msg, WPARAM wPara
                 gGlobalPrefs->reuseInstance = !gGlobalPrefs->reuseInstance;
                 for (size_t n = 0; n < gWindows.Count(); n++) {
                     win::menu::SetChecked(gWindows.At(n)->menu, IDM_SINGLE_INSTANCE, gGlobalPrefs->reuseInstance);
+                }
+                prefs::Save();
+            }
+            break;
+
+        case IDM_USE_TABS:
+            // same setting as "Use tabs" in the Options dialog: switching tabs on
+            // applies to documents opened afterwards, switching them off fully
+            // applies after a restart (cf. OnMenuOptions)
+            if (HasPermission(Perm_SavePreferences)) {
+                gGlobalPrefs->useTabs = !gGlobalPrefs->useTabs;
+                for (size_t n = 0; n < gWindows.Count(); n++) {
+                    win::menu::SetChecked(gWindows.At(n)->menu, IDM_USE_TABS, gGlobalPrefs->useTabs);
                 }
                 prefs::Save();
             }

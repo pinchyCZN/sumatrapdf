@@ -43,6 +43,7 @@
 #define IDM_MANAGE_HISTORY              425
 #define IDM_EXPLORE_SETTINGS_FOLDER     426
 #define IDM_SINGLE_INSTANCE             439
+#define IDM_USE_TABS                    458
 #define IDM_COPY_IMAGE                  427
 #define IDM_COPY_LINK_TARGET            428
 #define IDM_COPY_COMMENT                429

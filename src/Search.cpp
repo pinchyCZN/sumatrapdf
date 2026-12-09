@@ -610,9 +610,27 @@ static const WCHAR *HandleOpenCmd(const WCHAR *cmd, DDEACK& ack)
     if (!next)
         return NULL;
 
-    WindowInfo *win = FindWindowInfoByFile(pdfFile, !newWindow);
-    if (newWindow || !win) {
-        LoadArgs args(pdfFile, !newWindow ? win : NULL);
+    bool forceNewWindow = (DDE_OPEN_NEW_WINDOW == newWindow);
+    // a file which is already open is only brought to the front
+    WindowInfo *win = FindWindowInfoByFile(pdfFile, !forceNewWindow);
+    if (forceNewWindow || !win) {
+        LoadArgs args(pdfFile, NULL);
+        if (forceNewWindow) {
+            // also opens a new window (and not a tab) in tabs mode
+            args.forceNewWindow = true;
+        } else if (DDE_OPEN_AS_TAB == newWindow) {
+            // several files were passed on the command line: switch to tabs mode
+            if (!gGlobalPrefs->useTabs) {
+                gGlobalPrefs->useTabs = true;
+                prefs::Save();
+            }
+        } else if (DDE_OPEN_REPLACE == newWindow && !gGlobalPrefs->useTabs &&
+                   gWindows.Count() > 0 && gWindows.Last()->IsDocLoaded()) {
+            // single instance without tabs: replace the document in the most
+            // recently created window
+            args.win = gWindows.Last();
+            args.forceReuse = true;
+        }
         win = LoadDocument(args);
     } else if (win && !win->IsDocLoaded()) {
         ReloadDocument(win);

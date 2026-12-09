@@ -145,12 +145,14 @@ struct LoadArgs
 {
     explicit LoadArgs(const WCHAR *fileName, WindowInfo *win=NULL) :
         fileName(fileName), win(win), showWin(true), forceReuse(false),
-        isNewWindow(false), allowFailure(true), placeWindow(true) { }
+        forceNewWindow(false), isNewWindow(false), allowFailure(true), placeWindow(true) { }
 
     const WCHAR *fileName;
     WindowInfo *win;
     bool showWin;
     bool forceReuse;
+    // open in a new window even if tabs are enabled (e.g. Shift+double-click)
+    bool forceNewWindow;
     // for internal use
     bool isNewWindow;
     bool allowFailure;

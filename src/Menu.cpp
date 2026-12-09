@@ -160,6 +160,7 @@ static MenuDef menuDefSettings[] = {
     { _TRN("&Advanced Options..."),         IDM_ADVANCED_OPTIONS,       MF_REQ_PREF_ACCESS | MF_REQ_DISK_ACCESS },
     { "Explore Settings &Folder",           IDM_EXPLORE_SETTINGS_FOLDER, MF_NO_TRANSLATE | MF_REQ_PREF_ACCESS | MF_REQ_DISK_ACCESS },
     { "Allow Only &Single Instance",        IDM_SINGLE_INSTANCE,        MF_NO_TRANSLATE | MF_REQ_PREF_ACCESS },
+    { "Use &Tabs",                          IDM_USE_TABS,               MF_NO_TRANSLATE | MF_REQ_PREF_ACCESS },
 };
 //] ACCESSKEY_GROUP Settings Menu
 
@@ -461,6 +462,7 @@ void MenuUpdateStateForWindow(WindowInfo* win)
     win::menu::SetChecked(win->menu, IDM_VIEW_SHOW_HIDE_TOOLBAR, gGlobalPrefs->showToolbar);
     win::menu::SetChecked(win->menu, IDM_VIEW_CUSTOM_COLORS, gGlobalPrefs->useCustomColors);
     win::menu::SetChecked(win->menu, IDM_SINGLE_INSTANCE, gGlobalPrefs->reuseInstance);
+    win::menu::SetChecked(win->menu, IDM_USE_TABS, gGlobalPrefs->useTabs);
     MenuUpdateDisplayMode(win);
     MenuUpdateZoom(win);
 

@@ -162,14 +162,15 @@ static bool InstanceInit(int nCmdShow)
     return true;
 }
 
-static void OpenUsingDde(HWND targetWnd, const WCHAR *filePath, CommandLineInfo& i, bool isFirstWin)
+// openMode is one of the DDE_OPEN_* values (cf. Search.h)
+static void OpenUsingDde(HWND targetWnd, const WCHAR *filePath, CommandLineInfo& i, bool isFirstWin, int openMode)
 {
     // delegate file opening to a previously running instance by sending a DDE message
     WCHAR fullpath[MAX_PATH];
     GetFullPathName(filePath, dimof(fullpath), fullpath, NULL);
 
     str::Str<WCHAR> cmd;
-    cmd.AppendFmt(L"[" DDECOMMAND_OPEN L"(\"%s\", 0, 1, 0)]", fullpath);
+    cmd.AppendFmt(L"[" DDECOMMAND_OPEN L"(\"%s\", %d, 1, 0)]", fullpath, openMode);
     if (i.destName && isFirstWin) {
         cmd.AppendFmt(L"[" DDECOMMAND_GOTO L"(\"%s\", \"%s\")]", fullpath, i.destName);
     }
@@ -374,6 +375,11 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 {
     int retCode = 1;    // by default it's error
 
+    // check as early as possible whether Shift is held down: a Shift+double-click
+    // in Explorer opens the file in a new window of an already running instance
+    // (a new process has no keyboard state history, so this is the physical state)
+    bool shiftPressed = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+
 #ifdef DEBUG
     // Memory leak detection (only enable _CRTDBG_LEAK_CHECK_DF for
     // regular termination so that leaks aren't checked on exceptions,
@@ -493,6 +499,15 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
         SHGetFileInfo(L".pdf", 0, &sfi, sizeof(sfi), SHGFI_SYSICONINDEX | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES);
     }
 
+    // several files on the command line imply tabs mode, which is then saved
+    // (not counting files reopened after an auto-update, see below)
+    bool multipleFiles = i.fileNames.Count() > 1 &&
+                         !i.printDialog && !i.stressTestPath && !gPluginMode;
+    if (multipleFiles && !gGlobalPrefs->useTabs) {
+        gGlobalPrefs->useTabs = true;
+        prefs::Save();
+    }
+
     if (gGlobalPrefs->reopenOnce) {
         WStrVec moreFileNames;
         ParseCmdLine(gGlobalPrefs->reopenOnce, moreFileNames);
@@ -516,8 +531,20 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
         hPrevWnd = FindPrevInstWindow(&hMutex);
     }
     if (hPrevWnd) {
+        // how the running instance should open the files
+        // (-reuse-instance keeps its original behavior for external tools)
+        int openMode = DDE_OPEN_DEFAULT;
+        if (!i.reuseDdeInstance) {
+            if (shiftPressed)
+                openMode = DDE_OPEN_NEW_WINDOW;   // Shift+double-click: always a new window
+            else if (multipleFiles)
+                openMode = DDE_OPEN_AS_TAB;       // several files: tabs mode
+            else if (!gGlobalPrefs->useTabs)
+                openMode = DDE_OPEN_REPLACE;      // single document viewer
+            // else: DDE_OPEN_DEFAULT opens a new tab in tabs mode
+        }
         for (size_t n = 0; n < i.fileNames.Count(); n++) {
-            OpenUsingDde(hPrevWnd, i.fileNames.At(n), i, 0 == n);
+            OpenUsingDde(hPrevWnd, i.fileNames.At(n), i, 0 == n, openMode);
         }
         goto Exit;
     }

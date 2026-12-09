@@ -22,7 +22,16 @@
 //    if newwindow = 1 then a new window is created even if the file is already open
 //    if focus = 1 then the focus is set to the window
 //  eg: [Open("c:\file.pdf", 1, 1, 0)]
+//    the following <newwindow> values are only used internally when a new
+//    process hands its files over to an already running instance:
+//    2 = replace the document in the most recently created window (no tabs)
+//    3 = open as tab, switching tabs mode on (several files on the command line)
 #define DDECOMMAND_OPEN       L"Open"
+
+#define DDE_OPEN_DEFAULT      0
+#define DDE_OPEN_NEW_WINDOW   1
+#define DDE_OPEN_REPLACE      2
+#define DDE_OPEN_AS_TAB       3
 
 // jump to named destination command
 //  format: [GoToNamedDest("<pdffilepath>","<destination name>")]
