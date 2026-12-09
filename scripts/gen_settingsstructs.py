@@ -262,6 +262,10 @@ FileSettings = [
 		"the openCount will be cut in half after every week, so that the " +
 		"Frequently Read list hopefully better reflects the currently relevant documents",
 		doc="number of times this document has been opened recently"),
+	Field("LastOpened", Utf8String, None,
+		"when the document was last opened (local time, YYYY-MM-DD HH:MM:SS); " +
+		"entries without a date are only removed by FileHistoryMaxCount",
+		doc="date and time when this document was last opened"),
 	Field("DecryptionKey", Utf8String, None,
 		"Hex encoded MD5 fingerprint of file content (32 chars) followed by " +
 		"crypt key (64 chars) - only applies for PDF documents",
@@ -463,9 +467,7 @@ GlobalPrefs = [
 		version="2.6"),
 	EmptyLine(),
 
-	# file history and favorites
-	Array("FileStates", FileSettings,
-		"information about opened files (in most recently used order)"),
+	# note: FileStates and OpenCountWeek moved to SumatraPDF-history.txt (FileHistoryPrefs)
 	Field("ReopenOnce", String, None,
 		"a list of paths for files which will be reopened at the " +
 		"next start in command line format (needed for auto-updating)",
@@ -475,9 +477,6 @@ GlobalPrefs = [
 		"timestamp of the last update check",
 		structName="FILETIME", compact=True,
 		doc="data required to determine when SumatraPDF last checked for updates"),
-	Field("OpenCountWeek", Int, 0,
-		"week count since 2011-01-01 needed to \"age\" openCount values in file history",
-		doc="value required to determine recency for the OpenCount value in FileStates"),
 	# non-serialized fields
 	Struct("LastPrefUpdate", FileTime,
 		"modification time of the preferences file when it was last read",
@@ -493,6 +492,28 @@ GlobalPrefs = [
 GlobalPrefs = Struct("GlobalPrefs", GlobalPrefs,
 	"Most values on this structure can be updated through the UI and are persisted " +
 	"in SumatraPDF-settings.txt (previously in sumatrapdfprefs.dat)")
+
+# the file history is stored separately in SumatraPDF-history.txt
+# NOTE: main() below doesn't generate FileHistoryPrefs yet; its struct and
+# metadata (gFileHistoryPrefsFields, incl. the comment lines written at the top
+# of the file) are maintained by hand in src/SettingsStructs.h
+FileHistoryPrefs = [
+	Field("FileHistoryMaxAgeDays", Int, 90,
+		"documents not opened for this many days are removed from the history " +
+		"(0 = never expire by age; entries without LastOpened only expire by count)"),
+	Field("FileHistoryMaxCount", Int, 200,
+		"maximum number of documents to remember (0 = no limit). Pinned documents " +
+		"and documents with favorites or a saved password are never removed automatically"),
+	EmptyLine(),
+	Array("FileStates", FileSettings,
+		"information about opened files (in most recently used order)"),
+	Field("OpenCountWeek", Int, 0,
+		"week count since 2011-01-01 needed to \"age\" openCount values in file history",
+		doc="value required to determine recency for the OpenCount value in FileStates"),
+]
+
+FileHistoryPrefs = Struct("FileHistoryPrefs", FileHistoryPrefs,
+	"contents of SumatraPDF-history.txt (the list of opened files)")
 
 # ##### end of setting definitions for SumatraPDF #####
 

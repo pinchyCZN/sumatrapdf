@@ -557,6 +557,11 @@ $(OS)\SumatraAbout2.obj: $B\src\utils\HtmlParserLookup.h $B\src\utils\mingw_comp
 $(OS)\SumatraAbout2.obj: $B\src\utils\SettingsUtil.h $B\src\utils\Sigslot.h $B\src\utils\StrUtil.h
 $(OS)\SumatraAbout2.obj: $B\src\utils\Vec.h $B\src\utils\WinCursors.h $B\src\utils\WinUtil.h
 $(OS)\SumatraAbout2.obj: $B\src\Version.h
+$(OS)\HistoryDialog.obj: $B\src\AppPrefs.h $B\src\BaseEngine.h $B\src\DisplayState.h
+$(OS)\HistoryDialog.obj: $B\src\FileHistory.h $B\src\FileThumbnails.h $B\src\HistoryDialog.h
+$(OS)\HistoryDialog.obj: $B\src\resource.h $B\src\SettingsStructs.h $B\src\SumatraPDF.h
+$(OS)\HistoryDialog.obj: $B\src\utils\BaseUtil.h $B\src\utils\DialogSizer.h $B\src\utils\FileUtil.h
+$(OS)\HistoryDialog.obj: $B\src\utils\StrUtil.h $B\src\utils\Vec.h $B\src\utils\WinUtil.h
 $(OS)\SumatraDialogs.obj: $B\src\AppPrefs.h $B\src\AppTools.h $B\src\BaseEngine.h
 $(OS)\SumatraDialogs.obj: $B\src\DisplayState.h $B\src\resource.h $B\src\SettingsStructs.h
 $(OS)\SumatraDialogs.obj: $B\src\SumatraDialogs.h $B\src\SumatraPDF.h $B\src\Translations.h

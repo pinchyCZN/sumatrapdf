@@ -24,6 +24,7 @@
 #include "FileModifications.h"
 #include "Favorites.h"
 #include "FileThumbnails.h"
+#include "HistoryDialog.h"
 #include "FileUtil.h"
 #include "FileWatcher.h"
 #include "FrameRateWnd.h"
@@ -2218,6 +2219,13 @@ void UpdateDocumentColors()
     gRenderCache.textColor = text;
     gRenderCache.backgroundColor = bg;
     RerenderEverything();
+
+    // the Frequently Read thumbnails on the start page are recolored when
+    // drawn, so redraw any window currently showing the start page
+    for (size_t i = 0; i < gWindows.Count(); i++) {
+        if (gWindows.At(i)->IsAboutWindow())
+            gWindows.At(i)->RedrawAll(true);
+    }
 }
 
 #if defined(SHOW_DEBUG_MENU_ITEMS) || defined(DEBUG)
@@ -3091,6 +3099,26 @@ static void OnMenuViewShowHideToolbar(WindowInfo *win)
     ShowOrHideToolbarGlobally();
 }
 
+static void OnMenuManageHistory(WindowInfo *win)
+{
+    if (!HasPermission(Perm_SavePreferences))
+        return;
+
+    Dialog_ManageHistory(win->hwndFrame);
+
+    // the history might have changed: update the recently used files in
+    // the File menu and the Frequently Read list on the start page
+    RebuildMenuBarForAllWindows();
+    for (size_t i = 0; i < gWindows.Count(); i++) {
+        WindowInfo *w = gWindows.At(i);
+        if (w->IsAboutWindow()) {
+            w->DeleteInfotip();
+            w->staticLinks.Reset();
+            w->RedrawAll(true);
+        }
+    }
+}
+
 static void OnMenuViewToggleCustomColors()
 {
     gGlobalPrefs->useCustomColors = !gGlobalPrefs->useCustomColors;
@@ -3107,6 +3135,55 @@ static void OnMenuAdvancedOptions()
     // TODO: disable/hide the menu item when there's no prefs file
     //       (happens e.g. when run in portable mode from a CD)?
     LaunchFile(path, NULL, L"open");
+}
+
+typedef PIDLIST_ABSOLUTE (WINAPI *ILCreateFromPathWProc)(PCWSTR pszPath);
+typedef HRESULT (WINAPI *SHOpenFolderAndSelectItemsProc)(PCIDLIST_ABSOLUTE pidlFolder, UINT cidl,
+                                                         PCUITEMID_CHILD_ARRAY apidl, DWORD dwFlags);
+
+// opens a new Explorer window showing the folder which contains the settings
+// and history files (%APPDATA%\SumatraPDF or the exe's folder in portable mode)
+// with SumatraPDF-settings.txt selected
+static void OnMenuExploreSettingsFolder(HWND hwnd)
+{
+    if (!HasPermission(Perm_DiskAccess) || !HasPermission(Perm_SavePreferences))
+        return;
+
+    ScopedMem<WCHAR> settingsPath(prefs::GetSettingsPath());
+    ScopedMem<WCHAR> dir(settingsPath ? path::GetDir(settingsPath) : NULL);
+    if (!dir || !dir::Exists(dir)) {
+        ScopedMem<WCHAR> msg(str::Format(L"The settings folder doesn't exist:\n%s", dir ? dir.Get() : L"(unknown)"));
+        MessageBox(hwnd, msg, L"SumatraPDF", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    // if there's no settings file (yet), just open the folder
+    if (!file::Exists(settingsPath)) {
+        LaunchFile(dir, NULL, L"open");
+        return;
+    }
+
+    // SHOpenFolderAndSelectItems and ILCreateFromPathW aren't declared for
+    // WINVER 0x0500, so load them dynamically (available since Windows XP)
+    HMODULE shell32 = GetModuleHandle(L"shell32.dll");
+    ILCreateFromPathWProc ilCreateFromPath = NULL;
+    SHOpenFolderAndSelectItemsProc shOpenFolderAndSelectItems = NULL;
+    if (shell32) {
+        ilCreateFromPath = (ILCreateFromPathWProc)GetProcAddress(shell32, "ILCreateFromPathW");
+        shOpenFolderAndSelectItems = (SHOpenFolderAndSelectItemsProc)GetProcAddress(shell32, "SHOpenFolderAndSelectItems");
+    }
+    bool ok = false;
+    if (ilCreateFromPath && shOpenFolderAndSelectItems) {
+        PIDLIST_ABSOLUTE pidl = ilCreateFromPath(settingsPath);
+        if (pidl) {
+            ok = SUCCEEDED(shOpenFolderAndSelectItems(pidl, 0, NULL, 0));
+            ILFree(pidl);
+        }
+    }
+    if (!ok) {
+        // fallback: let Explorer select the file itself
+        ScopedMem<WCHAR> params(str::Format(L"/select,\"%s\"", settingsPath.Get()));
+        LaunchFile(L"explorer.exe", params, L"open");
+    }
 }
 
 static void OnMenuOptions(HWND hwnd)
@@ -4147,6 +4224,23 @@ static LRESULT FrameOnCommand(WindowInfo *win, HWND hwnd, UINT msg, WPARAM wPara
             OnMenuAdvancedOptions();
             break;
 
+        case IDM_EXPLORE_SETTINGS_FOLDER:
+            OnMenuExploreSettingsFolder(hwnd);
+            break;
+
+        case IDM_SINGLE_INSTANCE:
+            // ReuseInstance: files launched later are opened by the running
+            // instance (takes full effect after SumatraPDF is restarted, since
+            // the running instance only registers itself at startup)
+            if (HasPermission(Perm_SavePreferences)) {
+                gGlobalPrefs->reuseInstance = !gGlobalPrefs->reuseInstance;
+                for (size_t n = 0; n < gWindows.Count(); n++) {
+                    win::menu::SetChecked(gWindows.At(n)->menu, IDM_SINGLE_INSTANCE, gGlobalPrefs->reuseInstance);
+                }
+                prefs::Save();
+            }
+            break;
+
         case IDM_VIEW_WITH_ACROBAT:
             ViewWithAcrobat(win);
             break;
@@ -4173,6 +4267,10 @@ static LRESULT FrameOnCommand(WindowInfo *win, HWND hwnd, UINT msg, WPARAM wPara
 
         case IDM_PROPERTIES:
             OnMenuProperties(win);
+            break;
+
+        case IDM_MANAGE_HISTORY:
+            OnMenuManageHistory(win);
             break;
 
         case IDM_MOVE_FRAME_FOCUS:

@@ -20,10 +20,18 @@
 #include "WindowInfo.h"
 
 #define PREFS_FILE_NAME     L"SumatraPDF-settings.txt"
+#define HISTORY_FILE_NAME   L"SumatraPDF-history.txt"
 
 GlobalPrefs *        gGlobalPrefs = NULL;
+FileHistoryPrefs *   gHistoryPrefs = NULL;
 
 static WatchedFile * gWatchedSettingsFile = NULL;
+static WatchedFile * gWatchedHistoryFile = NULL;
+// modification time of the history file when it was last read or written
+static FILETIME      gLastHistoryUpdate = { 0 };
+// while > 0, changes to the history file made by other processes aren't
+// reloaded (e.g. while the Manage History dialog shows the current list)
+static int           gHistoryReloadSuspended = 0;
 
 Favorite *NewFavorite(int pageNo, const WCHAR *name, const WCHAR *pageLabel)
 {
@@ -56,10 +64,18 @@ void DeleteGlobalPrefs(GlobalPrefs *globalPrefs)
 {
     if (!globalPrefs)
         return;
-    for (size_t i = 0; i < globalPrefs->fileStates->Count(); i++) {
-        delete globalPrefs->fileStates->At(i)->thumbnail;
-    }
     FreeStruct(&gGlobalPrefsInfo, globalPrefs);
+}
+
+void DeleteHistoryPrefs(FileHistoryPrefs *historyPrefs)
+{
+    if (!historyPrefs)
+        return;
+    for (size_t i = 0; i < historyPrefs->fileStates->Count(); i++) {
+        delete historyPrefs->fileStates->At(i)->thumbnail;
+        historyPrefs->fileStates->At(i)->thumbnail = NULL;
+    }
+    FreeStruct(&gFileHistoryPrefsInfo, historyPrefs);
 }
 
 // number of weeks past since 2011-01-01
@@ -84,6 +100,89 @@ namespace prefs {
 WCHAR *GetSettingsPath()
 {
     return AppGenDataFilename(PREFS_FILE_NAME);
+}
+
+WCHAR *GetHistoryPath()
+{
+    return AppGenDataFilename(HISTORY_FILE_NAME);
+}
+
+static void ApplyHistoryRules()
+{
+    gFileHistory.Purge(!gGlobalPrefs->rememberStatePerDocument,
+                       gHistoryPrefs->fileHistoryMaxAgeDays, gHistoryPrefs->fileHistoryMaxCount);
+}
+
+// (re)loads the file history from SumatraPDF-history.txt
+static void LoadHistory()
+{
+    CrashIf(gHistoryPrefs);
+
+    ScopedMem<WCHAR> path(GetHistoryPath());
+    ScopedMem<char> historyData(file::ReadAll(path, NULL));
+    gHistoryPrefs = (FileHistoryPrefs *)DeserializeStruct(&gFileHistoryPrefsInfo, historyData);
+    CrashAlwaysIf(!gHistoryPrefs);
+    gLastHistoryUpdate = file::GetModificationTime(path);
+
+    int weekDiff = GetWeekCount() - gHistoryPrefs->openCountWeek;
+    gHistoryPrefs->openCountWeek = GetWeekCount();
+    if (weekDiff > 0) {
+        // "age" openCount statistics (cut in in half after every week)
+        for (DisplayState **ds = gHistoryPrefs->fileStates->IterStart(); ds; ds = gHistoryPrefs->fileStates->IterNext()) {
+            (*ds)->openCount >>= weekDiff;
+        }
+    }
+
+    gFileHistory.UpdateStatesSource(gHistoryPrefs->fileStates);
+    // apply FileHistoryMaxAgeDays and FileHistoryMaxCount at startup
+    // (the result is written out with the next Save)
+    ApplyHistoryRules();
+}
+
+static bool SaveHistory()
+{
+    ScopedMem<WCHAR> path(GetHistoryPath());
+    CrashIf(!path);
+    if (!path)
+        return false;
+    size_t prevDataSize;
+    ScopedMem<char> prevData(file::ReadAll(path, &prevDataSize));
+
+    if (!gGlobalPrefs->rememberStatePerDocument || !gGlobalPrefs->rememberOpenedFiles) {
+        for (DisplayState **ds = gHistoryPrefs->fileStates->IterStart(); ds; ds = gHistoryPrefs->fileStates->IterNext()) {
+            (*ds)->useDefaultState = true;
+        }
+        // prevent unnecessary settings from being written out
+        uint16_t fieldCount = 0;
+        while (++fieldCount <= dimof(gFileStateFields)) {
+            // count the number of fields up to and including useDefaultState
+            if (gFileStateFields[fieldCount - 1].offset == offsetof(FileState, useDefaultState))
+                break;
+        }
+        // restore the correct fieldCount ASAP after serialization
+        gFileStateInfo.fieldCount = fieldCount;
+    }
+
+    size_t dataSize;
+    ScopedMem<char> data(SerializeStruct(&gFileHistoryPrefsInfo, gHistoryPrefs, prevData, &dataSize));
+
+    if (!gGlobalPrefs->rememberStatePerDocument || !gGlobalPrefs->rememberOpenedFiles)
+        gFileStateInfo.fieldCount = dimof(gFileStateFields);
+
+    CrashIf(!data || 0 == dataSize);
+    if (!data || 0 == dataSize)
+        return false;
+
+    // only save if anything's changed at all
+    if (prevDataSize == dataSize && str::Eq(data, prevData))
+        return true;
+
+    FileTransaction trans;
+    bool ok = trans.WriteAll(path, data, dataSize) && trans.Commit();
+    if (!ok)
+        return false;
+    gLastHistoryUpdate = file::GetModificationTime(path);
+    return true;
 }
 
 /* Caller needs to DeleteGlobalPrefs(gGlobalPrefs) */
@@ -114,15 +213,6 @@ bool Load()
     gGlobalPrefs->defaultZoomFloat = conv::ToZoom(gGlobalPrefs->defaultZoom, ZOOM_ACTUAL_SIZE);
     CrashIf(!IsValidZoom(gGlobalPrefs->defaultZoomFloat));
 
-    int weekDiff = GetWeekCount() - gGlobalPrefs->openCountWeek;
-    gGlobalPrefs->openCountWeek = GetWeekCount();
-    if (weekDiff > 0) {
-        // "age" openCount statistics (cut in in half after every week)
-        for (DisplayState **ds = gGlobalPrefs->fileStates->IterStart(); ds; ds = gGlobalPrefs->fileStates->IterNext()) {
-            (*ds)->openCount >>= weekDiff;
-        }
-    }
-
     // make sure that zoom levels are in the order expected by DisplayModel
     gGlobalPrefs->zoomLevels->Sort(cmpFloat);
     while (gGlobalPrefs->zoomLevels->Count() > 0 &&
@@ -134,11 +224,15 @@ bool Load()
         gGlobalPrefs->zoomLevels->Pop();
     }
 
+    // the file history lives in its own file and is only loaded once here
+    // (Reload() of the settings doesn't touch it, cf. ReloadHistory())
     // TODO: verify that all states have a non-NULL file path?
-    gFileHistory.UpdateStatesSource(gGlobalPrefs->fileStates);
+    if (!gHistoryPrefs)
+        LoadHistory();
     SetDefaultEbookFont(gGlobalPrefs->ebookUI.fontName, gGlobalPrefs->ebookUI.fontSize);
 
-    if (!file::Exists(path))
+    ScopedMem<WCHAR> historyPath(GetHistoryPath());
+    if (!file::Exists(path) || !file::Exists(historyPath))
         Save();
     return true;
 }
@@ -158,10 +252,13 @@ bool Save()
     }
 
     // remove entries which should (no longer) be remembered
-    gFileHistory.Purge(!gGlobalPrefs->rememberStatePerDocument);
+    ApplyHistoryRules();
     // update display mode and zoom fields from internal values
     str::ReplacePtr(&gGlobalPrefs->defaultDisplayMode, conv::FromDisplayMode(gGlobalPrefs->defaultDisplayModeEnum));
     conv::FromZoom(&gGlobalPrefs->defaultZoom, gGlobalPrefs->defaultZoomFloat);
+
+    // the file history is saved to its own file
+    bool historyOk = SaveHistory();
 
     ScopedMem<WCHAR> path(GetSettingsPath());
     CrashIf(!path);
@@ -170,26 +267,8 @@ bool Save()
     size_t prevPrefsDataSize;
     ScopedMem<char> prevPrefsData(file::ReadAll(path, &prevPrefsDataSize));
 
-    if (!gGlobalPrefs->rememberStatePerDocument || !gGlobalPrefs->rememberOpenedFiles) {
-        for (DisplayState **ds = gGlobalPrefs->fileStates->IterStart(); ds; ds = gGlobalPrefs->fileStates->IterNext()) {
-            (*ds)->useDefaultState = true;
-        }
-        // prevent unnecessary settings from being written out
-        uint16_t fieldCount = 0;
-        while (++fieldCount <= dimof(gFileStateFields)) {
-            // count the number of fields up to and including useDefaultState
-            if (gFileStateFields[fieldCount - 1].offset == offsetof(FileState, useDefaultState))
-                break;
-        }
-        // restore the correct fieldCount ASAP after serialization
-        gFileStateInfo.fieldCount = fieldCount;
-    }
-
     size_t prefsDataSize;
     ScopedMem<char> prefsData(SerializeStruct(&gGlobalPrefsInfo, gGlobalPrefs, prevPrefsData, &prefsDataSize));
-
-    if (!gGlobalPrefs->rememberStatePerDocument || !gGlobalPrefs->rememberOpenedFiles)
-        gFileStateInfo.fieldCount = dimof(gFileStateFields);
 
     CrashIf(!prefsData || 0 == prefsDataSize);
     if (!prefsData || 0 == prefsDataSize)
@@ -197,14 +276,75 @@ bool Save()
 
     // only save if anything's changed at all
     if (prevPrefsDataSize == prefsDataSize && str::Eq(prefsData, prevPrefsData))
-        return true;
+        return historyOk;
 
     FileTransaction trans;
     bool ok = trans.WriteAll(path, prefsData, prefsDataSize) && trans.Commit();
     if (!ok)
         return false;
     gGlobalPrefs->lastPrefUpdate = file::GetModificationTime(path);
+    return historyOk;
+}
+
+// refresh the file history when a different SumatraPDF process saves it
+// or if it's edited by the user using a text editor
+bool ReloadHistory()
+{
+    if (gHistoryReloadSuspended > 0)
+        return false;
+
+    ScopedMem<WCHAR> path(GetHistoryPath());
+    if (!file::Exists(path))
+        return false;
+
+    // make sure that the history file is readable - else wait
+    // a short while to prevent accidental dataloss
+    int tryAgainCount = 5;
+    HANDLE h = file::OpenReadOnly(path);
+    while (INVALID_HANDLE_VALUE == h && tryAgainCount-- > 0) {
+        Sleep(200);
+        h = file::OpenReadOnly(path);
+    }
+    if (INVALID_HANDLE_VALUE == h) {
+        // prefer not reloading to losing the history
+        return false;
+    }
+    ScopedHandle hScope(h);
+
+    FILETIME time = file::GetModificationTime(path);
+    if (FileTimeEq(time, gLastHistoryUpdate))
+        return true;
+
+    gFileHistory.UpdateStatesSource(NULL);
+    DeleteHistoryPrefs(gHistoryPrefs);
+    gHistoryPrefs = NULL;
+    LoadHistory();
+
+    // refresh the Frequently Read list and the favorites
+    for (size_t i = 0; i < gWindows.Count(); i++) {
+        if (gWindows.At(i)->IsAboutWindow()) {
+            gWindows.At(i)->DeleteInfotip();
+            gWindows.At(i)->staticLinks.Reset();
+            gWindows.At(i)->RedrawAll(true);
+        }
+    }
+    UpdateFavoritesTreeForAllWindows();
     return true;
+}
+
+void SuspendHistoryReload()
+{
+    gHistoryReloadSuspended++;
+}
+
+void ResumeHistoryReload()
+{
+    CrashIf(gHistoryReloadSuspended <= 0);
+    if (gHistoryReloadSuspended > 0)
+        gHistoryReloadSuspended--;
+    // pick up changes made by other processes in the meantime
+    if (0 == gHistoryReloadSuspended)
+        ReloadHistory();
 }
 
 // refresh the preferences when a different SumatraPDF process saves them
@@ -238,7 +378,8 @@ bool Reload()
     bool showToolbar = gGlobalPrefs->showToolbar;
     bool invertColors = gGlobalPrefs->fixedPageUI.invertColors;
 
-    gFileHistory.UpdateStatesSource(NULL);
+    // note: the file history (gHistoryPrefs) isn't affected by reloading
+    // the settings, cf. ReloadHistory()
     DeleteGlobalPrefs(gGlobalPrefs);
     gGlobalPrefs = NULL;
 
@@ -280,6 +421,20 @@ public:
     }
 };
 
+class HistoryFileObserver : public FileChangeObserver, public UITask {
+public:
+    HistoryFileObserver() { }
+
+    virtual void OnFileChanged() {
+        // don't Reload directly so as to prevent potential race conditions
+        uitask::Post(new HistoryFileObserver());
+    }
+
+    virtual void Execute() {
+        prefs::ReloadHistory();
+    }
+};
+
 void RegisterForFileChanges()
 {
     if (!HasPermission(Perm_SavePreferences))
@@ -288,11 +443,14 @@ void RegisterForFileChanges()
     CrashIf(gWatchedSettingsFile); // only call me once
     ScopedMem<WCHAR> path(GetSettingsPath());
     gWatchedSettingsFile = FileWatcherSubscribe(path, new SettingsFileObserver());
+    ScopedMem<WCHAR> historyPath(GetHistoryPath());
+    gWatchedHistoryFile = FileWatcherSubscribe(historyPath, new HistoryFileObserver());
 }
 
 void UnregisterForFileChanges()
 {
     FileWatcherUnsubscribe(gWatchedSettingsFile);
+    FileWatcherUnsubscribe(gWatchedHistoryFile);
 }
 
 namespace conv {

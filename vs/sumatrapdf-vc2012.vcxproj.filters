@@ -144,6 +144,9 @@
     <ClCompile Include="..\src\SumatraAbout2.cpp">
       <Filter>sumatra</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\HistoryDialog.cpp">
+      <Filter>sumatra</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\SumatraDialogs.cpp">
       <Filter>sumatra</Filter>
     </ClCompile>
@@ -984,6 +987,9 @@
       <Filter>sumatra</Filter>
     </ClInclude>
     <ClInclude Include="..\src\SumatraAbout2.h">
+      <Filter>sumatra</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\HistoryDialog.h">
       <Filter>sumatra</Filter>
     </ClInclude>
     <ClInclude Include="..\src\SumatraDialogs.h">

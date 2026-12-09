@@ -166,6 +166,9 @@ struct FileState {
     // that the Frequently Read list hopefully better reflects the
     // currently relevant documents
     int openCount;
+    // when the document was last opened (local time, YYYY-MM-DD HH:MM:SS);
+    // entries without a date are only removed by FileHistoryMaxCount
+    char * lastOpened;
     // Hex encoded MD5 fingerprint of file content (32 chars) followed by
     // crypt key (64 chars) - only applies for PDF documents
     char * decryptionKey;
@@ -324,22 +327,35 @@ struct GlobalPrefs {
     bool showStartPage;
     // if true, documents are opened in tabs instead of new windows
     bool useTabs;
-    // information about opened files (in most recently used order)
-    Vec<FileState *> * fileStates;
     // a list of paths for files which will be reopened at the next start
     // in command line format (needed for auto-updating)
     WCHAR * reopenOnce;
     // timestamp of the last update check
     FILETIME timeOfLastUpdateCheck;
-    // week count since 2011-01-01 needed to "age" openCount values in file
-    // history
-    int openCountWeek;
     // modification time of the preferences file when it was last read
     FILETIME lastPrefUpdate;
     // value of DefaultDisplayMode for internal usage
     DisplayMode defaultDisplayModeEnum;
     // value of DefaultZoom for internal usage
     float defaultZoomFloat;
+};
+
+// contents of SumatraPDF-history.txt (the list of opened files, kept
+// separately from the settings in SumatraPDF-settings.txt)
+struct FileHistoryPrefs {
+    // documents not opened for this many days are removed from the history
+    // (0 = never expire by age; entries without LastOpened only expire by
+    // count)
+    int fileHistoryMaxAgeDays;
+    // maximum number of documents to remember (0 = no limit). Pinned
+    // documents and documents with favorites or a saved password are never
+    // removed automatically
+    int fileHistoryMaxCount;
+    // information about opened files (in most recently used order)
+    Vec<FileState *> * fileStates;
+    // week count since 2011-01-01 needed to "age" openCount values in file
+    // history
+    int openCountWeek;
 };
 
 #ifdef INCLUDE_SETTINGSSTRUCTS_METADATA
@@ -467,6 +483,7 @@ static const FieldInfo gFileStateFields[] = {
     { offsetof(FileState, isPinned),        Type_Bool,       false                    },
     { offsetof(FileState, isMissing),       Type_Bool,       false                    },
     { offsetof(FileState, openCount),       Type_Int,        0                        },
+    { offsetof(FileState, lastOpened),      Type_Utf8String, 0                        },
     { offsetof(FileState, decryptionKey),   Type_Utf8String, 0                        },
     { offsetof(FileState, useDefaultState), Type_Bool,       false                    },
     { offsetof(FileState, displayMode),     Type_String,     (intptr_t)L"automatic"   },
@@ -482,7 +499,7 @@ static const FieldInfo gFileStateFields[] = {
     { offsetof(FileState, reparseIdx),      Type_Int,        0                        },
     { offsetof(FileState, tocState),        Type_IntArray,   0                        },
 };
-static StructInfo gFileStateInfo = { sizeof(FileState), 19, gFileStateFields, "FilePath\0Favorites\0IsPinned\0IsMissing\0OpenCount\0DecryptionKey\0UseDefaultState\0DisplayMode\0ScrollPos\0PageNo\0Zoom\0Rotation\0WindowState\0WindowPos\0ShowToc\0SidebarDx\0DisplayR2L\0ReparseIdx\0TocState" };
+static StructInfo gFileStateInfo = { sizeof(FileState), 20, gFileStateFields, "FilePath\0Favorites\0IsPinned\0IsMissing\0OpenCount\0LastOpened\0DecryptionKey\0UseDefaultState\0DisplayMode\0ScrollPos\0PageNo\0Zoom\0Rotation\0WindowState\0WindowPos\0ShowToc\0SidebarDx\0DisplayR2L\0ReparseIdx\0TocState" };
 
 static const FieldInfo gFILETIMEFields[] = {
     { offsetof(FILETIME, dwHighDateTime), Type_Int, 0 },
@@ -537,12 +554,22 @@ static const FieldInfo gGlobalPrefsFields[] = {
     { offsetof(GlobalPrefs, showStartPage),            Type_Bool,       true                                                                                                                  },
     { offsetof(GlobalPrefs, useTabs),                  Type_Bool,       false                                                                                                                  },
     { (size_t)-1,                                      Type_Comment,    0                                                                                                                     },
-    { offsetof(GlobalPrefs, fileStates),               Type_Array,      (intptr_t)&gFileStateInfo                                                                                             },
     { offsetof(GlobalPrefs, reopenOnce),               Type_String,     0                                                                                                                     },
     { offsetof(GlobalPrefs, timeOfLastUpdateCheck),    Type_Compact,    (intptr_t)&gFILETIMEInfo                                                                                              },
-    { offsetof(GlobalPrefs, openCountWeek),            Type_Int,        0                                                                                                                     },
 };
-static const StructInfo gGlobalPrefsInfo = { sizeof(GlobalPrefs), 50, gGlobalPrefsFields, "\0\0MainWindowBackground\0EscToExit\0ReuseInstance\0UseSysColors\0UseCustomColors\0\0FixedPageUI\0EbookUI\0ComicBookUI\0ChmUI\0ExternalViewers\0ShowMenubar\0ReloadModifiedDocuments\0FullPathInTitle\0ZoomLevels\0ZoomIncrement\0\0PrinterDefaults\0ForwardSearch\0AnnotationDefaults\0DefaultPasswords\0CustomScreenDPI\0\0RememberStatePerDocument\0UiLanguage\0ShowToolbar\0ShowFavorites\0AssociatedExtensions\0AssociateSilently\0CheckForUpdates\0VersionToSkip\0RememberOpenedFiles\0InverseSearchCmdLine\0EnableTeXEnhancements\0DefaultDisplayMode\0DefaultZoom\0WindowState\0WindowPos\0ShowToc\0SidebarDx\0TocDy\0ShowStartPage\0UseTabs\0\0FileStates\0ReopenOnce\0TimeOfLastUpdateCheck\0OpenCountWeek" };
+static const StructInfo gGlobalPrefsInfo = { sizeof(GlobalPrefs), 48, gGlobalPrefsFields, "\0\0MainWindowBackground\0EscToExit\0ReuseInstance\0UseSysColors\0UseCustomColors\0\0FixedPageUI\0EbookUI\0ComicBookUI\0ChmUI\0ExternalViewers\0ShowMenubar\0ReloadModifiedDocuments\0FullPathInTitle\0ZoomLevels\0ZoomIncrement\0\0PrinterDefaults\0ForwardSearch\0AnnotationDefaults\0DefaultPasswords\0CustomScreenDPI\0\0RememberStatePerDocument\0UiLanguage\0ShowToolbar\0ShowFavorites\0AssociatedExtensions\0AssociateSilently\0CheckForUpdates\0VersionToSkip\0RememberOpenedFiles\0InverseSearchCmdLine\0EnableTeXEnhancements\0DefaultDisplayMode\0DefaultZoom\0WindowState\0WindowPos\0ShowToc\0SidebarDx\0TocDy\0ShowStartPage\0UseTabs\0\0ReopenOnce\0TimeOfLastUpdateCheck" };
+
+static const FieldInfo gFileHistoryPrefsFields[] = {
+    { (size_t)-1,                                        Type_Comment, (intptr_t)"SumatraPDF file history (list of opened documents)" },
+    { (size_t)-1,                                        Type_Comment, (intptr_t)"FileHistoryMaxAgeDays: remove documents not opened for this many days (0 = never expire by age)" },
+    { offsetof(FileHistoryPrefs, fileHistoryMaxAgeDays), Type_Int,     90 },
+    { (size_t)-1,                                        Type_Comment, (intptr_t)"FileHistoryMaxCount: maximum number of documents to remember (0 = no limit)" },
+    { offsetof(FileHistoryPrefs, fileHistoryMaxCount),   Type_Int,     200 },
+    { (size_t)-1,                                        Type_Comment, 0 },
+    { offsetof(FileHistoryPrefs, fileStates),            Type_Array,   (intptr_t)&gFileStateInfo },
+    { offsetof(FileHistoryPrefs, openCountWeek),         Type_Int,     0 },
+};
+static const StructInfo gFileHistoryPrefsInfo = { sizeof(FileHistoryPrefs), 8, gFileHistoryPrefsFields, "\0\0FileHistoryMaxAgeDays\0\0FileHistoryMaxCount\0\0FileStates\0OpenCountWeek" };
 
 #endif
 

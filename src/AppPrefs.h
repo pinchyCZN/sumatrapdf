@@ -15,16 +15,27 @@ enum {
 #include "DisplayState.h"
 
 extern GlobalPrefs *gGlobalPrefs;
+// the file history, stored in SumatraPDF-history.txt
+extern FileHistoryPrefs *gHistoryPrefs;
 
 void DeleteGlobalPrefs(GlobalPrefs *globalPrefs);
+void DeleteHistoryPrefs(FileHistoryPrefs *historyPrefs);
 
 namespace prefs {
 
 WCHAR *GetSettingsPath();
+WCHAR *GetHistoryPath();
 
 bool Load();
+// saves both the settings and the file history
 bool Save();
 bool Reload();
+bool ReloadHistory();
+
+// while suspended, external changes to the history file aren't reloaded
+// (ResumeHistoryReload picks them up); calls can be nested
+void SuspendHistoryReload();
+void ResumeHistoryReload();
 
 void RegisterForFileChanges();
 void UnregisterForFileChanges();

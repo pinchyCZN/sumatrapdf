@@ -79,6 +79,7 @@ static MenuDef menuDefFile[] = {
     { _TRN("Send by &E-mail..."),           IDM_SEND_BY_EMAIL,          MF_REQ_DISK_ACCESS },
     { SEP_ITEM,                             0,                          MF_REQ_DISK_ACCESS },
     { _TRN("P&roperties\tCtrl+D"),          IDM_PROPERTIES,             0 },
+    { "Manage His&tory...",                 IDM_MANAGE_HISTORY,         MF_NO_TRANSLATE | MF_REQ_PREF_ACCESS },
     { SEP_ITEM,                             0,                          0 },
     { _TRN("E&xit\tCtrl+Q"),                IDM_EXIT,                   0 }
 };
@@ -157,6 +158,8 @@ static MenuDef menuDefSettings[] = {
 #endif
     { _TRN("&Options..."),                  IDM_OPTIONS,                MF_REQ_PREF_ACCESS },
     { _TRN("&Advanced Options..."),         IDM_ADVANCED_OPTIONS,       MF_REQ_PREF_ACCESS | MF_REQ_DISK_ACCESS },
+    { "Explore Settings &Folder",           IDM_EXPLORE_SETTINGS_FOLDER, MF_NO_TRANSLATE | MF_REQ_PREF_ACCESS | MF_REQ_DISK_ACCESS },
+    { "Allow Only &Single Instance",        IDM_SINGLE_INSTANCE,        MF_NO_TRANSLATE | MF_REQ_PREF_ACCESS },
 };
 //] ACCESSKEY_GROUP Settings Menu
 
@@ -457,6 +460,7 @@ void MenuUpdateStateForWindow(WindowInfo* win)
     win::menu::SetChecked(win->menu, IDM_FAV_TOGGLE, gGlobalPrefs->showFavorites);
     win::menu::SetChecked(win->menu, IDM_VIEW_SHOW_HIDE_TOOLBAR, gGlobalPrefs->showToolbar);
     win::menu::SetChecked(win->menu, IDM_VIEW_CUSTOM_COLORS, gGlobalPrefs->useCustomColors);
+    win::menu::SetChecked(win->menu, IDM_SINGLE_INSTANCE, gGlobalPrefs->reuseInstance);
     MenuUpdateDisplayMode(win);
     MenuUpdateZoom(win);
 
