@@ -14,7 +14,7 @@ if not exist cmapdump.exe goto usage
 if not exist cquote.exe goto usage
 if not exist bin2hex.exe goto usage
 
-if not exist generated/gen_font_base14.h fontdump.exe generated/gen_font_base14.h resources/fonts/urw/*.cff
+if not exist generated/gen_font_base14.h fontdump.exe generated/gen_font_base14.h resources\fonts\urw\Dingbats.cff resources\fonts\urw\NimbusMon-Bol.cff resources\fonts\urw\NimbusMon-BolObl.cff resources\fonts\urw\NimbusMon-Obl.cff resources\fonts\urw\NimbusMon-Reg.cff resources\fonts\urw\NimbusRom-Ita.cff resources\fonts\urw\NimbusRom-Med.cff resources\fonts\urw\NimbusRom-MedIta.cff resources\fonts\urw\NimbusRom-Reg.cff resources\fonts\urw\NimbusSan-Bol.cff resources\fonts\urw\NimbusSan-BolIta.cff resources\fonts\urw\NimbusSan-Ita.cff resources\fonts\urw\NimbusSan-Reg.cff resources\fonts\urw\StandardSymL.cff
 if not exist generated/gen_font_droid.h fontdump.exe generated/gen_font_droid.h resources/fonts/droid/DroidSans.ttf resources/fonts/droid/DroidSansMono.ttf
 if not exist generated/gen_font_cjk.h fontdump.exe generated/gen_font_cjk.h resources/fonts/droid/DroidSansFallback.ttc
 if not exist generated/gen_font_cjk_full.h fontdump.exe generated/gen_font_cjk_full.h resources/fonts/droid/DroidSansFallbackFull.ttc
