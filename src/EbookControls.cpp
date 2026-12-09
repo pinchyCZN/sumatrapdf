@@ -282,6 +282,15 @@ void PagesLayout::Arrange(const Rect finalRect)
 
 void GetEbookColors(COLORREF* txtColOut, COLORREF* bgColOut)
 {
+    // when custom colors are turned off, show the original black-on-white
+    if (!gGlobalPrefs->useCustomColors) {
+        if (txtColOut)
+            *txtColOut = WIN_COL_BLACK;
+        if (bgColOut)
+            *bgColOut = WIN_COL_WHITE;
+        return;
+    }
+
     if (txtColOut) {
         if (gGlobalPrefs->useSysColors)
             *txtColOut = GetSysColor(COLOR_WINDOWTEXT);

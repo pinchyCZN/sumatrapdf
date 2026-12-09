@@ -57,6 +57,13 @@ SRCDIR = $(BASEDIR)\src
 CFLAGS = $(CFLAGS) /I$(SRCDIR)/utils/msvc
 CFLAGSOPT = $(CFLAGSOPT) /I$(SRCDIR)/utils/msvc
 
+# Suppress warnings introduced by newer compilers (VS2015/2017) and Windows SDK headers:
+# C4456-C4459 declaration hides previous/class member (triggered in GdiplusHeaders.h),
+# C4577 noexcept without /EHsc, C4838 narrowing conversion, C4302 truncation cast
+NEWCC_WD = /wd4456 /wd4457 /wd4458 /wd4459 /wd4577 /wd4838 /wd4302
+CFLAGS = $(CFLAGS) $(NEWCC_WD)
+CFLAGSOPT = $(CFLAGSOPT) $(NEWCC_WD)
+
 # include build data for the remaining third-party libraries
 !INCLUDE $(EXTDIR)\makefile.msvc
 

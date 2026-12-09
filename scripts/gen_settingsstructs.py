@@ -337,6 +337,9 @@ GlobalPrefs = [
 	Field("UseSysColors", Bool, False,
 		"if true, we use Windows system colors for background/text color. Over-rides other settings",
 		expert=True),
+	Field("UseCustomColors", Bool, True,
+		"if false, TextColor and BackgroundColor are ignored and documents are shown in their original colors (black text on white background)",
+		expert=True),
 	EmptyLine(),
 
 	Struct("FixedPageUI", FixedPageUI,

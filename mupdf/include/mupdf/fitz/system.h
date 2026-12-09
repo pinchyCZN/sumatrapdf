@@ -97,7 +97,9 @@ struct timeval;
 struct timezone;
 int gettimeofday(struct timeval *tv, struct timezone *tz);
 
+#if _MSC_VER < 1900 /* VS 2015 has snprintf */
 #define snprintf _snprintf
+#endif
 #if _MSC_VER < 1800
 #define isnan(x) _isnan(x)
 #define isinf(x) (!_finite(x))

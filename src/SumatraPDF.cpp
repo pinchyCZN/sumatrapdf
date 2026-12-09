@@ -2175,7 +2175,12 @@ static void RerenderEverything()
 
 static void GetFixedPageUiColors(COLORREF& text, COLORREF& bg)
 {
-    if (gGlobalPrefs->useSysColors) {
+    if (!gGlobalPrefs->useCustomColors) {
+        // show documents in their original colors
+        text = WIN_COL_BLACK;
+        bg = WIN_COL_WHITE;
+    }
+    else if (gGlobalPrefs->useSysColors) {
         text = GetSysColor(COLOR_WINDOWTEXT);
         bg = GetSysColor(COLOR_WINDOW);
     }
@@ -2197,6 +2202,9 @@ void UpdateDocumentColors()
             win->AsEbook()->UpdateDocumentColors();
             UpdateTocColors(win);
         }
+        // keep the "Custom Colors" toggle in sync (also after settings reload)
+        win::menu::SetChecked(win->menu, IDM_VIEW_CUSTOM_COLORS, gGlobalPrefs->useCustomColors);
+        UpdateToolbarCustomColorsState(win);
     }
 
     COLORREF text, bg;
@@ -3081,6 +3089,13 @@ static void OnMenuViewShowHideToolbar(WindowInfo *win)
 
     gGlobalPrefs->showToolbar = !gGlobalPrefs->showToolbar;
     ShowOrHideToolbarGlobally();
+}
+
+static void OnMenuViewToggleCustomColors()
+{
+    gGlobalPrefs->useCustomColors = !gGlobalPrefs->useCustomColors;
+    UpdateDocumentColors();
+    prefs::Save();
 }
 
 static void OnMenuAdvancedOptions()
@@ -4015,6 +4030,10 @@ static LRESULT FrameOnCommand(WindowInfo *win, HWND hwnd, UINT msg, WPARAM wPara
 
         case IDM_VIEW_SHOW_HIDE_TOOLBAR:
             OnMenuViewShowHideToolbar(win);
+            break;
+
+        case IDM_VIEW_CUSTOM_COLORS:
+            OnMenuViewToggleCustomColors();
             break;
 
         case IDM_VIEW_SHOW_HIDE_MENUBAR:

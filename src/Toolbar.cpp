@@ -41,13 +41,21 @@ static ToolbarButtonInfo gToolbarButtons[] = {
     { 8,   IDM_FIND_PREV,         _TRN("Find Previous"),  0 },
     { 9,   IDM_FIND_NEXT,         _TRN("Find Next"),      0 },
     { 10,  IDM_FIND_MATCH,        _TRN("Match Case"),     0 },
+    { -1,  0,                     NULL,                   0 },
+    // text-only toggle button (no icon in the toolbar bitmap)
+    { I_IMAGENONE, IDM_VIEW_CUSTOM_COLORS, "Custom Colors", 0 },
 };
 
 #define TOOLBAR_BUTTONS_COUNT dimof(gToolbarButtons)
 
 inline bool TbIsSeparator(ToolbarButtonInfo& tbi)
 {
-    return tbi.bmpIndex < 0;
+    return tbi.bmpIndex == -1;
+}
+
+inline bool TbIsTextOnly(ToolbarButtonInfo& tbi)
+{
+    return tbi.bmpIndex == I_IMAGENONE;
 }
 
 static bool IsVisibleToolbarButton(WindowInfo *win, int buttonNo)
@@ -56,6 +64,7 @@ static bool IsVisibleToolbarButton(WindowInfo *win, int buttonNo)
 
     case IDT_VIEW_FIT_WIDTH:
     case IDT_VIEW_FIT_PAGE:
+    case IDM_VIEW_CUSTOM_COLORS:
         return !win->AsChm();
 
     case IDM_FIND_FIRST:
@@ -77,9 +86,9 @@ static bool IsToolbarButtonEnabled(WindowInfo *win, int buttonNo)
     if (!HasPermission(gToolbarButtons[buttonNo].flags >> PERM_FLAG_OFFSET))
         return false;
 
-    // If no file open, only enable open button
+    // If no file open, only enable open button (and the colors toggle)
     if (!win->IsDocLoaded())
-        return IDM_OPEN == cmdId;
+        return IDM_OPEN == cmdId || IDM_VIEW_CUSTOM_COLORS == cmdId;
 
     switch (cmdId)
     {
@@ -116,9 +125,26 @@ static TBBUTTON TbButtonFromButtonInfo(int i) {
         tbButton.iBitmap = gToolbarButtons[i].bmpIndex;
         tbButton.fsState = TBSTATE_ENABLED;
         tbButton.fsStyle = TBSTYLE_BUTTON;
-        tbButton.iString = (INT_PTR)trans::GetTranslation(gToolbarButtons[i].toolTip);
+        if (TbIsTextOnly(gToolbarButtons[i])) {
+            // push-style toggle that shows its label instead of an icon
+            tbButton.fsStyle = BTNS_CHECK | BTNS_SHOWTEXT | BTNS_AUTOSIZE;
+            if (gGlobalPrefs->useCustomColors)
+                tbButton.fsState |= TBSTATE_CHECKED;
+            tbButton.iString = (INT_PTR)L"Custom Colors";
+        } else {
+            tbButton.iString = (INT_PTR)trans::GetTranslation(gToolbarButtons[i].toolTip);
+        }
     }
     return tbButton;
+}
+
+// sync the pressed/unpressed look of the "Custom Colors" button with the setting
+void UpdateToolbarCustomColorsState(WindowInfo *win)
+{
+    if (!win->hwndToolbar)
+        return;
+    SendMessage(win->hwndToolbar, TB_CHECKBUTTON, IDM_VIEW_CUSTOM_COLORS,
+                (LPARAM)MAKELONG(gGlobalPrefs->useCustomColors ? TRUE : FALSE, 0));
 }
 
 #define WS_TOOLBAR (WS_CHILD | WS_CLIPSIBLINGS | \
@@ -141,7 +167,7 @@ void UpdateToolbarButtonsToolTipsForWindow(WindowInfo *win)
     for (int i = 0; i < TOOLBAR_BUTTONS_COUNT; i++) {
         WPARAM buttonId = (WPARAM)i;
         const char *txt = gToolbarButtons[i].toolTip;
-        if (NULL == txt)
+        if (NULL == txt || TbIsTextOnly(gToolbarButtons[i]))
             continue;
         const WCHAR *translation = trans::GetTranslation(txt);
         BuildTBBUTTONINFO(buttonInfo, translation);
