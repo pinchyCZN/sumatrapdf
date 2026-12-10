@@ -992,13 +992,9 @@ static bool LoadDocIntoWindow(LoadArgs& args, PasswordUI *pwdUI, DisplayState *s
     if (state) {
         startPage = state->pageNo;
         displayMode = prefs::conv::ToDisplayMode(state->displayMode);
-        showAsFullScreen = WIN_STATE_FULLSCREEN == state->windowState;
-        if (state->windowState == WIN_STATE_NORMAL)
-            showType = SW_NORMAL;
-        else if (state->windowState == WIN_STATE_MAXIMIZED || showAsFullScreen)
-            showType = SW_MAXIMIZE;
-        else if (state->windowState == WIN_STATE_MINIMIZED)
-            showType = SW_MINIMIZE;
+        // note: the window position and state (normal/maximized/fullscreen) are
+        // deliberately not restored per document - windows always open where
+        // the last SumatraPDF window was (WindowPos/WindowState in the settings)
         showToc = state->showToc;
     }
 
@@ -1146,13 +1142,8 @@ static bool LoadDocIntoWindow(LoadArgs& args, PasswordUI *pwdUI, DisplayState *s
         win->AsEbook()->EnableMessageHandling(true);
 
     if (args.isNewWindow || args.placeWindow && state) {
-        if (args.isNewWindow && state && !state->windowPos.IsEmpty()) {
-            // Make sure it doesn't have a position like outside of the screen etc.
-            RectI rect = ShiftRectToWorkArea(state->windowPos);
-            // This shouldn't happen until !win.IsAboutWindow(), so that we don't
-            // accidentally update gGlobalState with this window's dimensions
-            MoveWindow(win->hwndFrame, rect);
-        }
+        // new windows are already created at the global WindowPos (cf.
+        // CreateWindowInfo), so they're not moved to a per-document position
         if (args.showWin)
             ShowWindow(win->hwndFrame, showType);
         UpdateWindow(win->hwndFrame);
