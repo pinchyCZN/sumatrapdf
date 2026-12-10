@@ -75,6 +75,7 @@ static ShortcutInfo gShortcuts[] = {
     { L"Ctrl+0, Ctrl+1, Ctrl+2, Ctrl+3", L"Zoom: fit page / actual size / fit width / fit content" },
     { L"Ctrl+6, Ctrl+7, Ctrl+8",    L"View: single page / facing / book view" },
     { L"Ctrl+Y",                    L"Custom zoom" },
+    { L"Ctrl+Shift+C",              L"Toggle custom colors (your text/background colors vs. the document's own)" },
     { L"Ctrl+D",                    L"Document properties" },
     { L"Ctrl+Shift+S",              L"Save a shortcut to the current view" },
     { L"Ctrl+Tab, Ctrl+Shift+Tab",  L"Next / previous tab (tabs mode)" },

@@ -82,6 +82,7 @@ BEGIN
     VK_F1,          IDM_KEYBOARD_SHORTCUTS, VIRTKEY
     "A",            IDM_SELECT_ALL,         VIRTKEY, CONTROL
     "C",            IDM_COPY_SELECTION,     VIRTKEY, CONTROL
+    "C",            IDM_VIEW_CUSTOM_COLORS, VIRTKEY, SHIFT, CONTROL
     "D",            IDM_PROPERTIES,         VIRTKEY, CONTROL
     "F",            IDM_FIND_FIRST,         VIRTKEY, CONTROL
     "G",            IDM_GOTO_PAGE,          VIRTKEY, CONTROL
