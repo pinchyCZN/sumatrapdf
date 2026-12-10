@@ -1,6 +1,5 @@
 # build output (nmake -f makefile.msvc), except the committed release exe
 obj-rel/*
-!obj-rel/SumatraPDF.exe
 obj-dbg/
 obj-rel64/
 obj-dbg64/
