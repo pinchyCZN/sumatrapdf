@@ -1386,7 +1386,10 @@ static WindowInfo* CreateWindowInfo()
         Touch::SetGestureConfig(win->hwndCanvas, 0, 1, &gc, sizeof(GESTURECONFIG));
     }
 
-    SetTabsInTitlebar(win, gGlobalPrefs->useTabs);
+    // tabs are always shown in their own bar below the toolbar (with the regular
+    // Windows title bar and menu bar). The tabs-in-titlebar layout relies on
+    // Vista/7 Aero glass and renders as a transparent title bar on Windows 8/10.
+    SetTabsInTitlebar(win, false);
 
     return win;
 }
