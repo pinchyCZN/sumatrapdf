@@ -3514,12 +3514,14 @@ bool FrameOnKeydown(WindowInfo *win, WPARAM key, LPARAM lparam, bool inTextfield
         return true;
     }
 
-    if ((VK_LEFT == key || VK_RIGHT == key) &&
+    // Ctrl+Shift+Left/Right and Ctrl+Shift+PageUp/PageDown open the
+    // previous/next file in the same folder
+    if ((VK_LEFT == key || VK_RIGHT == key || VK_PRIOR == key || VK_NEXT == key) &&
         isShift && isCtrl &&
         win->loadedFilePath && !inTextfield) {
         // folder browsing should also work when an error page is displayed,
         // so special-case it before the win->IsDocLoaded() check
-        BrowseFolder(*win, VK_RIGHT == key);
+        BrowseFolder(*win, VK_RIGHT == key || VK_NEXT == key);
         return true;
     }
 
