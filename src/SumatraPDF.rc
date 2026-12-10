@@ -75,8 +75,11 @@ IDI_PDFDOC              ICON                    "PdfDoc.ico"
 // Accelerator
 //
 
+// note: when changing keyboard shortcuts, also update gShortcuts in
+// ShortcutsDialog.cpp (Help -> Keyboard Shortcuts)
 IDC_SUMATRAPDF ACCELERATORS
 BEGIN
+    VK_F1,          IDM_KEYBOARD_SHORTCUTS, VIRTKEY
     "A",            IDM_SELECT_ALL,         VIRTKEY, CONTROL
     "C",            IDM_COPY_SELECTION,     VIRTKEY, CONTROL
     "D",            IDM_PROPERTIES,         VIRTKEY, CONTROL
@@ -299,6 +302,21 @@ BEGIN
     PUSHBUTTON      "&Delete",IDC_HISTORY_DELETE,7,226,60,14
     PUSHBUTTON      "Delete &Missing Files",IDC_HISTORY_DELETE_MISSING,72,226,90,14
     PUSHBUTTON      "Close",IDCANCEL,383,226,50,14
+END
+
+// 0x000D == LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS (commctrl.h isn't included here)
+IDD_DIALOG_SHORTCUTS DIALOGEX 0, 0, 400, 260
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MAXIMIZEBOX
+CAPTION "Keyboard Shortcuts"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_SHORTCUTS_LIST,"SysListView32",0x000D | WS_BORDER | WS_TABSTOP,7,7,386,196
+    LTEXT           "Filter &keys:",IDC_SHORTCUTS_KEYS_LABEL,7,214,40,9
+    EDITTEXT        IDC_SHORTCUTS_FILTER_KEYS,49,212,110,13,ES_AUTOHSCROLL
+    LTEXT           "Filter &description:",IDC_SHORTCUTS_DESC_LABEL,171,214,62,9
+    EDITTEXT        IDC_SHORTCUTS_FILTER_DESC,235,212,158,13,ES_AUTOHSCROLL
+    LTEXT           "",IDC_SHORTCUTS_COUNT,7,242,200,9
+    PUSHBUTTON      "Close",IDCANCEL,343,239,50,14
 END
 
 IDD_EBOOK_WIN_DESC  RCDATA                      "EbookWinDesc.txt"

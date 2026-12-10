@@ -115,6 +115,7 @@
     <ClCompile Include="..\src\SumatraAbout.cpp" />
     <ClCompile Include="..\src\SumatraAbout2.cpp" />
     <ClCompile Include="..\src\HistoryDialog.cpp" />
+    <ClCompile Include="..\src\ShortcutsDialog.cpp" />
     <ClCompile Include="..\src\SumatraDialogs.cpp" />
     <ClCompile Include="..\src\SumatraPDF.cpp" />
     <ClCompile Include="..\src\SumatraProperties.cpp" />
@@ -398,6 +399,7 @@
     <ClInclude Include="..\src\SumatraAbout.h" />
     <ClInclude Include="..\src\SumatraAbout2.h" />
     <ClInclude Include="..\src\HistoryDialog.h" />
+    <ClInclude Include="..\src\ShortcutsDialog.h" />
     <ClInclude Include="..\src\SumatraDialogs.h" />
     <ClInclude Include="..\src\SumatraPDF.h" />
     <ClInclude Include="..\src\SumatraProperties.h" />

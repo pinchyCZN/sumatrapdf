@@ -414,17 +414,27 @@ void EnsureAreaVisibility(RectI& r)
     RectI work = GetWorkAreaRect(r);
 
     // make sure that the window is neither too small nor bigger than the monitor
-    if (r.dx < MIN_WIN_DX || r.dx > work.dx)
+    // (too small/invalid sizes get a default page-shaped size, too large sizes
+    // are shrunk to fit the monitor)
+    if (r.dx < MIN_WIN_DX)
         r.dx = std::min((int)((double)work.dy * DEF_PAGE_RATIO), work.dx);
+    else if (r.dx > work.dx)
+        r.dx = work.dx;
     if (r.dy < MIN_WIN_DY || r.dy > work.dy)
         r.dy = work.dy;
 
-    // check whether the lower half of the window's title bar is
-    // inside a visible working area
-    int captionDy = GetSystemMetrics(SM_CYCAPTION);
-    RectI halfCaption(r.x, r.y + captionDy / 2, r.dx, captionDy / 2);
-    if (halfCaption.Intersect(work).IsEmpty())
-        r = RectI(work.TL(), r.Size());
+    // move the window completely inside the work area of the nearest monitor
+    // (so that it can't be restored partially or completely off-screen).
+    // The size now fits that monitor; the comparisons are written so that
+    // huge (corrupted) coordinates can't overflow
+    if (r.x > work.x + work.dx - r.dx)
+        r.x = work.x + work.dx - r.dx;
+    if (r.x < work.x)
+        r.x = work.x;
+    if (r.y > work.y + work.dy - r.dy)
+        r.y = work.y + work.dy - r.dy;
+    if (r.y < work.y)
+        r.y = work.y;
 }
 
 RectI GetDefaultWindowPos()

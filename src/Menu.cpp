@@ -179,6 +179,7 @@ static MenuDef menuDefHelp[] = {
     { _TRN("&Manual"),                      IDM_MANUAL,                 MF_REQ_DISK_ACCESS },
     { _TRN("Check for &Updates"),           IDM_CHECK_UPDATE,           MF_REQ_INET_ACCESS },
     { SEP_ITEM,                             0,                          MF_REQ_DISK_ACCESS },
+    { "&Keyboard Shortcuts\tF1",            IDM_KEYBOARD_SHORTCUTS,     MF_NO_TRANSLATE },
     { _TRN("&About"),                       IDM_ABOUT,                  0 },
 };
 //] ACCESSKEY_GROUP Help Menu

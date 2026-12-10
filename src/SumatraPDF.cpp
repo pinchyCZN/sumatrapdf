@@ -25,6 +25,7 @@
 #include "Favorites.h"
 #include "FileThumbnails.h"
 #include "HistoryDialog.h"
+#include "ShortcutsDialog.h"
 #include "FileUtil.h"
 #include "FileWatcher.h"
 #include "FrameRateWnd.h"
@@ -3495,6 +3496,8 @@ static bool ChmForwardKey(WPARAM key)
     return false;
 }
 
+// note: when changing keyboard shortcuts here or in FrameOnChar, also update
+// gShortcuts in ShortcutsDialog.cpp (Help -> Keyboard Shortcuts)
 bool FrameOnKeydown(WindowInfo *win, WPARAM key, LPARAM lparam, bool inTextfield)
 {
     bool isCtrl = IsCtrlPressed();
@@ -4280,6 +4283,10 @@ static LRESULT FrameOnCommand(WindowInfo *win, HWND hwnd, UINT msg, WPARAM wPara
 
         case IDM_MANAGE_HISTORY:
             OnMenuManageHistory(win);
+            break;
+
+        case IDM_KEYBOARD_SHORTCUTS:
+            Dialog_KeyboardShortcuts(hwnd);
             break;
 
         case IDM_MOVE_FRAME_FOCUS:

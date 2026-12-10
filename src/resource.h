@@ -16,6 +16,7 @@
 #define IDD_PROPSHEET_PRINT_ADVANCED    139
 #define IDD_DIALOG_FAV_ADD              140
 #define IDD_DIALOG_MANAGE_HISTORY       142
+#define IDD_DIALOG_SHORTCUTS            143
 #define IDM_OPEN                        400
 #define IDM_CLOSE                       401
 #define IDM_SAVEAS                      402
@@ -44,6 +45,7 @@
 #define IDM_EXPLORE_SETTINGS_FOLDER     426
 #define IDM_SINGLE_INSTANCE             439
 #define IDM_USE_TABS                    458
+#define IDM_KEYBOARD_SHORTCUTS          459
 #define IDM_COPY_IMAGE                  427
 #define IDM_COPY_LINK_TARGET            428
 #define IDM_COPY_COMMENT                429
@@ -172,6 +174,12 @@
 #define IDC_HISTORY_CANCEL_CHECK        1122
 #define IDC_HISTORY_DELETE              1123
 #define IDC_HISTORY_DELETE_MISSING      1124
+#define IDC_SHORTCUTS_LIST              1130
+#define IDC_SHORTCUTS_KEYS_LABEL        1131
+#define IDC_SHORTCUTS_FILTER_KEYS       1132
+#define IDC_SHORTCUTS_DESC_LABEL        1133
+#define IDC_SHORTCUTS_FILTER_DESC       1134
+#define IDC_SHORTCUTS_COUNT             1135
 #define IDB_TOOLBAR                     2000
 #define IDB_RELOADING_CUE               2010
 // TODO: which of these are (still) needed?
